@@ -1,5 +1,6 @@
 import type { EditableKind, SelectedElementData } from '../types'
 import { resolveImageSrc } from './imageResolver'
+import { normalizeImageUrl } from './imageUrl'
 import type { ImageAsset } from '../types'
 
 const EDITABLE_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,a,button,img'
@@ -115,6 +116,42 @@ button.visual-editor-editable[contenteditable="true"] {
 .visual-editor-img-replace-label:hover .visual-editor-img-replace-ui {
   background: rgba(0, 80, 110, 0.95);
 }
+.visual-editor-img-url-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2147483645;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.visual-editor-img-url-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+.visual-editor-img-url-btn {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(0, 56, 79, 0.92);
+  color: #fff;
+  cursor: pointer;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+.visual-editor-img-url-btn:hover {
+  background: rgba(0, 80, 110, 0.95);
+}
 `
   doc.head.appendChild(style)
 }
@@ -131,6 +168,22 @@ function wrapPreviewImagesWithReplaceControl(doc: Document): void {
     wrap.className = 'visual-editor-img-wrap'
     parent.insertBefore(wrap, img)
     wrap.appendChild(img)
+    const urlBar = doc.createElement('div')
+    urlBar.className = 'visual-editor-img-url-bar'
+    const urlInput = doc.createElement('input')
+    urlInput.type = 'text'
+    urlInput.className = 'visual-editor-img-url-input'
+    urlInput.setAttribute('data-replace-img-id', id)
+    urlInput.placeholder = 'URL o enlace de Drive'
+    const urlBtn = doc.createElement('button')
+    urlBtn.type = 'button'
+    urlBtn.className = 'visual-editor-img-url-btn'
+    urlBtn.setAttribute('data-replace-img-id', id)
+    urlBtn.textContent = 'URL'
+    urlBar.appendChild(urlInput)
+    urlBar.appendChild(urlBtn)
+    wrap.appendChild(urlBar)
+
     const label = doc.createElement('label')
     label.className = 'visual-editor-img-replace-label'
     const fileInput = doc.createElement('input')
@@ -140,7 +193,7 @@ function wrapPreviewImagesWithReplaceControl(doc: Document): void {
     fileInput.setAttribute('data-replace-img-id', id)
     const ui = doc.createElement('span')
     ui.className = 'visual-editor-img-replace-ui'
-    ui.textContent = 'Subir imagen'
+    ui.textContent = 'Subir'
     label.appendChild(fileInput)
     label.appendChild(ui)
     wrap.appendChild(label)
@@ -155,7 +208,7 @@ export function buildPreviewHtml(
   doc.querySelectorAll('img').forEach((node) => {
     const img = node as HTMLImageElement
     const src = img.getAttribute('src') ?? ''
-    const resolved = resolveImageSrc(src, imageMap)
+    const resolved = normalizeImageUrl(resolveImageSrc(src, imageMap))
     img.setAttribute('src', resolved)
   })
   wrapPreviewImagesWithReplaceControl(doc)
@@ -280,10 +333,11 @@ export function updateElementInDom(
 
   if (patch.src !== undefined && tag === 'img') {
     const img = el as HTMLImageElement
-    img.setAttribute('data-editor-original-src', patch.src)
+    const src = normalizeImageUrl(patch.src)
+    img.setAttribute('data-editor-original-src', src)
     img.removeAttribute('src')
-    img.setAttribute('src', patch.src)
-    img.src = patch.src
+    img.setAttribute('src', src)
+    img.src = src
   }
 
   if (patch.alt !== undefined && tag === 'img') {

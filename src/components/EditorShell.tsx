@@ -11,6 +11,7 @@ import { buildExportHtml } from '../utils/exportHtml'
 import { buildNewsletterZip } from '../utils/exportZip'
 import { buildPreviewHtml, updateElementInDom } from '../utils/htmlDocument'
 import { readImageFolderFiles, revokeImageAssets } from '../utils/fileReaders'
+import { normalizeImageUrl } from '../utils/imageUrl'
 import { FloatingToolbar } from './FloatingToolbar'
 import { NewsletterIframe } from './NewsletterIframe'
 import { TopBar } from './TopBar'
@@ -160,20 +161,42 @@ export function EditorShell({
     updateSelectedFields({ ...selected, href: '#' })
   }
 
+  const applyImageSrc = useCallback(
+    (id: string, rawSrc: string, alt: string) => {
+      const src = normalizeImageUrl(rawSrc)
+      if (!src.trim()) return
+      const doc = updateElementInDom(workingDocRef.current, id, { src, alt })
+      setWorkingDocument(doc)
+      const sel = selectedRef.current
+      if (sel?.id === id && sel.kind === 'image') {
+        updateSelectedFields({
+          ...sel,
+          src,
+          originalSrc: src,
+          alt,
+        })
+        setImageSrcValue(src)
+        setImageAltValue(alt)
+      }
+    },
+    [setWorkingDocument, updateSelectedFields],
+  )
+
   const onApplyImage = () => {
     if (!selected || selected.kind !== 'image') return
-    const doc = updateElementInDom(workingDocument, selected.id, {
-      src: imageSrcValue,
-      alt: imageAltValue,
-    })
-    setWorkingDocument(doc)
-    updateSelectedFields({
-      ...selected,
-      src: imageSrcValue,
-      originalSrc: imageSrcValue,
-      alt: imageAltValue,
-    })
+    applyImageSrc(selected.id, imageSrcValue, imageAltValue)
   }
+
+  const onImageUrlById = useCallback(
+    (id: string, url: string) => {
+      const el = workingDocRef.current.querySelector(
+        `[data-editor-id="${id}"]`,
+      ) as HTMLImageElement | null
+      const alt = el?.getAttribute('alt') ?? ''
+      applyImageSrc(id, url, alt)
+    },
+    [applyImageSrc],
+  )
 
   const onReplaceImage = async (file: File) => {
     if (!selected || selected.kind !== 'image') return
@@ -276,6 +299,7 @@ export function EditorShell({
           onElementClick={updateSelectedFields}
           onTextBlur={onTextBlur}
           onImageUploadById={onImageUploadById}
+          onImageUrlById={onImageUrlById}
         />
       </main>
     </div>

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+﻿import { useRef } from 'react'
 import type { SelectedElementData } from '../types'
 
 type FloatingToolbarProps = {
@@ -43,8 +43,8 @@ export function FloatingToolbar(props: FloatingToolbarProps) {
             {selected.tagName === 'button' ? (
               <span className="text-xs text-slate-500">
                 {props.hrefValue === '#' || !props.hrefValue
-                  ? 'Si el botón no está dentro de un enlace, al aplicar se convertirá en &lt;a&gt; con la misma apariencia.'
-                  : 'Si está dentro de &lt;a&gt;, se actualiza el href del enlace padre.'}
+                  ? 'Si el botón no está dentro de un enlace, al aplicar se convertirá en <a> con la misma apariencia.'
+                  : 'Si está dentro de <a>, se actualiza el href del enlace padre.'}
               </span>
             ) : null}
           </div>
@@ -55,41 +55,67 @@ export function FloatingToolbar(props: FloatingToolbarProps) {
       ) : null}
 
       {selected.kind === 'image' ? (
-        <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto_auto]">
-          <input
-            type="text"
-            value={props.imageSrcValue}
-            onChange={(e) => props.onImageSrcValueChange(e.target.value)}
-            placeholder="src"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            value={props.imageAltValue}
-            onChange={(e) => props.onImageAltValueChange(e.target.value)}
-            placeholder="alt"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            Reemplazar imagen
-          </button>
-          <button type="button" onClick={props.onApplyImage} className="rounded-lg bg-cyan-700 px-3 py-2 text-sm text-white">Aplicar</button>
-          <button type="button" onClick={props.onDone} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white md:col-start-4">Listo</button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) props.onReplaceImage(file)
-            }}
-          />
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+            <div className="flex min-w-0 flex-col gap-1">
+              <label className="text-xs font-medium text-slate-600">URL de imagen (Drive, Imgur, etc.)</label>
+              <input
+                type="url"
+                value={props.imageSrcValue}
+                onChange={(e) => props.onImageSrcValueChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    props.onApplyImage()
+                  }
+                }}
+                placeholder="https://drive.google.com/file/d/.../view o URL directa .jpg"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <p className="text-xs text-slate-500">
+                En Google Drive pegá el enlace de compartir: al aplicar se convierte a{' '}
+                <code className="text-[11px]">thumbnail?id=…&amp;sz=w1000</code>. El archivo debe estar en
+                Cualquiera con el enlace. Otras URLs (Imgur, .jpg) se guardan tal cual.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={props.onApplyImage}
+              className="h-fit rounded-lg bg-cyan-700 px-4 py-2 text-sm font-medium text-white md:self-end"
+            >
+              Aplicar URL
+            </button>
+          </div>
+          <div className="grid gap-2 md:grid-cols-[1fr_auto_auto]">
+            <input
+              type="text"
+              value={props.imageAltValue}
+              onChange={(e) => props.onImageAltValueChange(e.target.value)}
+              placeholder="Texto alternativo (alt)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm whitespace-nowrap"
+            >
+              Subir archivo
+            </button>
+            <button type="button" onClick={props.onDone} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
+              Listo
+            </button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) props.onReplaceImage(file)
+              }}
+            />
+          </div>
         </div>
       ) : null}
     </div>

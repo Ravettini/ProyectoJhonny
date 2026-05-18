@@ -9,6 +9,7 @@ type NewsletterIframeProps = {
   onTextBlur: (id: string, text: string) => void
   /** El archivo se elige con &lt;input type="file"&gt; nativo dentro del iframe (label), sin .click() programático. */
   onImageUploadById: (id: string, file: File) => void
+  onImageUrlById: (id: string, url: string) => void
 }
 
 export function NewsletterIframe({
@@ -17,10 +18,13 @@ export function NewsletterIframe({
   onElementClick,
   onTextBlur,
   onImageUploadById,
+  onImageUrlById,
 }: NewsletterIframeProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const onImageUploadRef = useRef(onImageUploadById)
   onImageUploadRef.current = onImageUploadById
+  const onImageUrlRef = useRef(onImageUrlById)
+  onImageUrlRef.current = onImageUrlById
 
   useEffect(() => {
     const iframe = iframeRef.current
@@ -59,10 +63,39 @@ export function NewsletterIframe({
         if (id && file) onImageUploadRef.current(id, file)
       }
 
+      const applyUrlFromInput = (id: string) => {
+        const input = doc.querySelector(
+          `.visual-editor-img-url-input[data-replace-img-id="${id}"]`,
+        ) as HTMLInputElement | null
+        const url = input?.value?.trim() ?? ''
+        if (url) onImageUrlRef.current(id, url)
+      }
+
+      const handleImageUrlClick = (event: MouseEvent) => {
+        const target = event.target as Element | null
+        if (!target) return
+        const btn = target.closest('.visual-editor-img-url-btn')
+        if (!btn) return
+        event.preventDefault()
+        event.stopPropagation()
+        const id = btn.getAttribute('data-replace-img-id')
+        if (id) applyUrlFromInput(id)
+      }
+
+      const handleImageUrlKeydown = (event: KeyboardEvent) => {
+        const target = event.target as Element | null
+        if (!target?.classList?.contains('visual-editor-img-url-input')) return
+        if (event.key !== 'Enter') return
+        event.preventDefault()
+        const id = target.getAttribute('data-replace-img-id')
+        if (id) applyUrlFromInput(id)
+      }
+
       const handleElementClick = (event: MouseEvent) => {
         const target = event.target as Element | null
         if (!target) return
         if (target.closest('.visual-editor-img-replace-label')) return
+        if (target.closest('.visual-editor-img-url-bar')) return
 
         const editable = target.closest('[data-editor-id]')
         if (!editable) return
@@ -97,12 +130,16 @@ export function NewsletterIframe({
       }
 
       doc.addEventListener('change', handleImageFileChange)
+      doc.addEventListener('click', handleImageUrlClick)
       doc.addEventListener('click', handleElementClick)
+      doc.addEventListener('keydown', handleImageUrlKeydown)
       doc.addEventListener('focusout', handleFocusOut, true)
 
       removeDocListeners = () => {
         doc.removeEventListener('change', handleImageFileChange)
+        doc.removeEventListener('click', handleImageUrlClick)
         doc.removeEventListener('click', handleElementClick)
+        doc.removeEventListener('keydown', handleImageUrlKeydown)
         doc.removeEventListener('focusout', handleFocusOut, true)
       }
     }
@@ -118,7 +155,7 @@ export function NewsletterIframe({
       iframe.removeEventListener('load', onFrameLoad)
       removeDocListeners?.()
     }
-  }, [previewHtml, selectedId, onElementClick, onTextBlur])
+  }, [previewHtml, selectedId, onElementClick, onTextBlur, onImageUrlById])
 
   return (
     <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
