@@ -88,9 +88,22 @@ export function canFlipCard(card: Element): boolean {
   return isKnownCardSection(card)
 }
 
+const EDITABLE_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,a,button,img'
+const FORBIDDEN_CONTAINER = 'script,style,noscript'
+
 function renumberEditorIds(doc: Document): void {
-  doc.querySelectorAll('[data-editor-id]').forEach((node, idx) => {
-    node.setAttribute('data-editor-id', `editable-${idx}`)
+  let index = 0
+  doc.querySelectorAll(EDITABLE_SELECTOR).forEach((node) => {
+    if (node.closest(FORBIDDEN_CONTAINER)) return
+    node.setAttribute('data-editor-id', `editable-${index}`)
+    node.classList.add('visual-editor-editable')
+    if (node.tagName.toLowerCase() === 'img') {
+      const img = node as HTMLImageElement
+      if (!img.getAttribute('data-editor-original-src')) {
+        img.setAttribute('data-editor-original-src', img.getAttribute('src') ?? '')
+      }
+    }
+    index += 1
   })
 }
 
@@ -203,6 +216,116 @@ function flipFeaturedSection(card: Element): boolean {
   }
   card.setAttribute('style', setStyleProperty(style, 'grid-template-columns', newColumns))
   return true
+}
+
+const SECTION_TITLE_SELECTOR = 'h2.section-title'
+
+export function isSectionTitle(el: Element): boolean {
+  return el.matches(SECTION_TITLE_SELECTOR)
+}
+
+function createSectionTitleElement(doc: Document, text: string): HTMLHeadingElement {
+  const h2 = doc.createElement('h2')
+  h2.className = 'section-title'
+  h2.textContent = text
+  return h2
+}
+
+function findSectionTitleInsertBefore(container: Element): Element | null {
+  return (
+    container.querySelector(':scope > footer.footer-newsletter') ??
+    container.querySelector(':scope > footer') ??
+    container.querySelector(':scope > section.banner-beneficios')
+  )
+}
+
+export function addSectionTitleBeforeCard(
+  doc: Document,
+  cardId: string,
+  text = 'Nueva sección',
+): Document {
+  const clone = doc.cloneNode(true) as Document
+  const card = clone.querySelector(`[${CARD_ATTR}="${cardId}"]`)
+  if (!card?.parentNode) return doc
+
+  const h2 = createSectionTitleElement(clone, text)
+  card.parentNode.insertBefore(h2, card)
+  renumberEditorIds(clone)
+  detectAndMarkCards(clone)
+  return clone
+}
+
+export function addSectionTitleAtEnd(doc: Document, text = 'Nueva sección'): Document {
+  const clone = doc.cloneNode(true) as Document
+  const cards = Array.from(clone.querySelectorAll(`[${CARD_ATTR}]`))
+  const container =
+    (cards.length > 0 ? cards[cards.length - 1].parentElement : null) ??
+    clone.querySelector('main.page') ??
+    clone.body
+  if (!container) return doc
+
+  const h2 = createSectionTitleElement(clone, text)
+  const insertBefore = findSectionTitleInsertBefore(container)
+
+  if (insertBefore) {
+    container.insertBefore(h2, insertBefore)
+  } else if (cards.length > 0) {
+    const lastCard = cards[cards.length - 1]
+    container.insertBefore(h2, lastCard.nextSibling)
+  } else {
+    container.appendChild(h2)
+  }
+
+  renumberEditorIds(clone)
+  detectAndMarkCards(clone)
+  return clone
+}
+
+function findTemplateNoteCard(doc: Document): Element | null {
+  return (
+    doc.querySelector('section.note') ??
+    doc.querySelector(`[${CARD_ATTR}]`)
+  )
+}
+
+export function addCardAfterSectionTitle(doc: Document, sectionEditorId: string): Document {
+  const clone = doc.cloneNode(true) as Document
+  const title = clone.querySelector(`[data-editor-id="${sectionEditorId}"]`)
+  if (!title || !isSectionTitle(title) || !title.parentNode) return doc
+
+  const template = findTemplateNoteCard(clone)
+  if (!template) return doc
+
+  const newCard = template.cloneNode(true) as Element
+  cleanPreviewArtifacts(newCard)
+  newCard.classList.remove('visual-editor-selected')
+  newCard.removeAttribute(CARD_ATTR)
+
+  title.parentNode.insertBefore(newCard, title.nextSibling)
+
+  const next = newCard.nextElementSibling
+  if (next && !isSeparatorLike(next) && next.hasAttribute(CARD_ATTR)) {
+    const separatorTemplate = clone.querySelector('.separator, [class*="separator"]')
+    if (separatorTemplate) {
+      const newSeparator = separatorTemplate.cloneNode(true) as Element
+      newCard.parentNode?.insertBefore(newSeparator, newCard.nextSibling)
+    }
+  }
+
+  renumberEditorIds(clone)
+  detectAndMarkCards(clone)
+  return clone
+}
+
+export function removeSectionTitle(doc: Document, editorId: string): Document {
+  const clone = doc.cloneNode(true) as Document
+  const el = clone.querySelector(`[data-editor-id="${editorId}"]`)
+  if (!el || !isSectionTitle(el)) return doc
+
+  el.remove()
+  renumberEditorIds(clone)
+  detectAndMarkCards(clone)
+  return clone
 }
 
 export function flipCardImagePosition(doc: Document, cardId: string): Document {

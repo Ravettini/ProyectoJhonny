@@ -14,8 +14,12 @@ import { readImageFolderFiles, revokeImageAssets } from '../utils/fileReaders'
 import { normalizeImageUrl } from '../utils/imageUrl'
 import {
   addCardAfter,
-  removeCard,
+  addCardAfterSectionTitle,
+  addSectionTitleAtEnd,
+  addSectionTitleBeforeCard,
   flipCardImagePosition,
+  removeCard,
+  removeSectionTitle,
 } from '../utils/cardOperations'
 import { FloatingToolbar } from './FloatingToolbar'
 import { NewsletterIframe } from './NewsletterIframe'
@@ -63,6 +67,7 @@ export function EditorShell({
   const [hrefValue, setHrefValue] = useState('')
   const [imageSrcValue, setImageSrcValue] = useState('')
   const [imageAltValue, setImageAltValue] = useState('')
+  const [imageLinkValue, setImageLinkValue] = useState('')
 
   useEffect(() => {
     const input = folderInputRef.current
@@ -87,9 +92,11 @@ export function EditorShell({
     if (data.kind === 'image') {
       setImageSrcValue(data.originalSrc ?? data.src ?? '')
       setImageAltValue(data.alt ?? '')
+      setImageLinkValue(data.linkHref ?? '')
     } else {
       setImageSrcValue('')
       setImageAltValue('')
+      setImageLinkValue('')
     }
   }, [])
 
@@ -192,6 +199,22 @@ export function EditorShell({
     applyImageSrc(selected.id, imageSrcValue, imageAltValue)
   }
 
+  const onApplyImageLink = () => {
+    if (!selected || selected.kind !== 'image') return
+    const doc = updateElementInDom(workingDocRef.current, selected.id, {
+      linkHref: imageLinkValue.trim(),
+    })
+    setWorkingDocument(doc)
+    const img = doc.querySelector(`[data-editor-id="${selected.id}"]`) as HTMLImageElement | null
+    const parentA = img?.parentElement?.tagName.toLowerCase() === 'a' ? img.parentElement : null
+    const linkOut = parentA ? (parentA.getAttribute('href') ?? '') : ''
+    updateSelectedFields({
+      ...selected,
+      linkHref: linkOut,
+    })
+    setImageLinkValue(linkOut)
+  }
+
   const onImageUrlById = useCallback(
     (id: string, url: string) => {
       const el = workingDocRef.current.querySelector(
@@ -280,6 +303,36 @@ export function EditorShell({
     [setWorkingDocument],
   )
 
+  const onAddSectionTitleBeforeCard = useCallback(
+    (cardId: string) => {
+      const doc = addSectionTitleBeforeCard(workingDocRef.current, cardId)
+      setWorkingDocument(doc)
+    },
+    [setWorkingDocument],
+  )
+
+  const onAddSectionAtEnd = useCallback(() => {
+    const doc = addSectionTitleAtEnd(workingDocRef.current)
+    setWorkingDocument(doc)
+  }, [setWorkingDocument])
+
+  const onDeleteSectionTitle = useCallback(
+    (editorId: string) => {
+      const doc = removeSectionTitle(workingDocRef.current, editorId)
+      setWorkingDocument(doc)
+      setSelected(null)
+    },
+    [setWorkingDocument, setSelected],
+  )
+
+  const onAddCardAfterSection = useCallback(
+    (sectionEditorId: string) => {
+      const doc = addCardAfterSectionTitle(workingDocRef.current, sectionEditorId)
+      setWorkingDocument(doc)
+    },
+    [setWorkingDocument],
+  )
+
   const onFolderSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const list = Array.from(event.target.files ?? [])
     event.target.value = ''
@@ -294,6 +347,7 @@ export function EditorShell({
       <TopBar
         onLoadOther={onLoadAnother}
         onLoadFolder={() => folderInputRef.current?.click()}
+        onAddSection={onAddSectionAtEnd}
         onDownload={onDownload}
         onDownloadZip={onDownloadZip}
         onCopy={onCopy}
@@ -328,6 +382,9 @@ export function EditorShell({
             onImageSrcValueChange={setImageSrcValue}
             imageAltValue={imageAltValue}
             onImageAltValueChange={setImageAltValue}
+            imageLinkValue={imageLinkValue}
+            onImageLinkValueChange={setImageLinkValue}
+            onApplyImageLink={onApplyImageLink}
             onApplyLink={onApplyLink}
             onClearLink={onClearLink}
             onApplyImage={onApplyImage}
@@ -336,6 +393,9 @@ export function EditorShell({
             onAddCardAfter={onAddCardAfter}
             onDeleteCard={onDeleteCard}
             onFlipCardImage={onFlipCardImage}
+            onAddSectionTitleBeforeCard={onAddSectionTitleBeforeCard}
+            onDeleteSectionTitle={onDeleteSectionTitle}
+            onAddCardAfterSection={onAddCardAfterSection}
           />
         </aside>
       </main>

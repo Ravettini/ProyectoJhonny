@@ -1,6 +1,7 @@
 type TopBarProps = {
   onLoadOther: () => void
   onLoadFolder: () => void
+  onAddSection: () => void
   onDownload: () => void
   onDownloadZip: () => void
   onCopy: () => void
@@ -10,6 +11,7 @@ type TopBarProps = {
 export function TopBar({
   onLoadOther,
   onLoadFolder,
+  onAddSection,
   onDownload,
   onDownloadZip,
   onCopy,
@@ -36,6 +38,7 @@ export function TopBar({
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/70 p-1">
           <ToolbarButton onClick={onLoadOther} label="Cargar carpeta" />
           <ToolbarButton onClick={onLoadFolder} label="Imágenes" />
+          <ToolbarButton onClick={onAddSection} label="+ Sección" />
           <ToolbarButton onClick={onRestore} label="Restaurar" tone="warn" />
         </div>
 

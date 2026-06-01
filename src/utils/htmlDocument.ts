@@ -122,6 +122,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
   const tagName = el.tagName.toLowerCase()
   if (tagName === 'img') {
     const img = el as HTMLImageElement
+    const parentA = img.parentElement?.tagName.toLowerCase() === 'a' ? img.parentElement : null
     return {
       id,
       kind: 'image',
@@ -131,6 +132,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
       src: img.getAttribute('src') ?? '',
       originalSrc: img.getAttribute('data-editor-original-src') ?? img.getAttribute('src') ?? '',
       alt: img.getAttribute('alt') ?? '',
+      linkHref: parentA ? (parentA.getAttribute('href') ?? '') : '',
     }
   }
 
@@ -161,8 +163,37 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
     tagName,
     cardId,
     cardFlippable,
+    isSectionTitle: el.matches('h2.section-title'),
     text: el.textContent ?? '',
   }
+}
+
+function applyImageLinkWrap(doc: Document, img: HTMLImageElement, linkHref: string): void {
+  const href = linkHref.trim()
+  const parent = img.parentElement
+
+  if (!href) {
+    if (parent?.tagName.toLowerCase() === 'a') {
+      const anchor = parent
+      anchor.parentNode?.insertBefore(img, anchor)
+      anchor.remove()
+    }
+    return
+  }
+
+  if (parent?.tagName.toLowerCase() === 'a') {
+    parent.setAttribute('href', href)
+    parent.setAttribute('target', '_blank')
+    parent.setAttribute('rel', 'noopener noreferrer')
+    return
+  }
+
+  const a = doc.createElement('a')
+  a.setAttribute('href', href)
+  a.setAttribute('target', '_blank')
+  a.setAttribute('rel', 'noopener noreferrer')
+  img.parentNode?.insertBefore(a, img)
+  a.appendChild(img)
 }
 
 /** Botón suelto → enlace con las mismas clases/estilo (típico en newsletters tipo “botón”). */
@@ -241,6 +272,10 @@ export function updateElementInDom(
 
   if (patch.alt !== undefined && tag === 'img') {
     ;(el as HTMLImageElement).setAttribute('alt', patch.alt)
+  }
+
+  if (patch.linkHref !== undefined && tag === 'img') {
+    applyImageLinkWrap(doc, el as HTMLImageElement, patch.linkHref)
   }
 
   return doc

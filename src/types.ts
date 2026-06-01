@@ -13,6 +13,10 @@ export interface SelectedElementData {
   cardId?: string
   /** Si la tarjeta admite invertir imagen/texto (section.note con clase reverse). */
   cardFlippable?: boolean
+  /** URL de enlace al hacer clic en la imagen (cuando está envuelta en `<a>`). */
+  linkHref?: string
+  /** Si el elemento es un título de sección (`h2.section-title`). */
+  isSectionTitle?: boolean
 }
 
 export interface ImageAsset {
