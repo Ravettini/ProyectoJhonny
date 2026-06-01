@@ -12,6 +12,11 @@ import { buildNewsletterZip } from '../utils/exportZip'
 import { buildPreviewHtml, updateElementInDom } from '../utils/htmlDocument'
 import { readImageFolderFiles, revokeImageAssets } from '../utils/fileReaders'
 import { normalizeImageUrl } from '../utils/imageUrl'
+import {
+  addCardAfter,
+  removeCard,
+  flipCardImagePosition,
+} from '../utils/cardOperations'
 import { FloatingToolbar } from './FloatingToolbar'
 import { NewsletterIframe } from './NewsletterIframe'
 import { TopBar } from './TopBar'
@@ -250,6 +255,31 @@ export function EditorShell({
     setSelected(null)
   }
 
+  const onAddCardAfter = useCallback(
+    (cardId: string) => {
+      const doc = addCardAfter(workingDocRef.current, cardId)
+      setWorkingDocument(doc)
+    },
+    [setWorkingDocument],
+  )
+
+  const onDeleteCard = useCallback(
+    (cardId: string) => {
+      const doc = removeCard(workingDocRef.current, cardId)
+      setWorkingDocument(doc)
+      setSelected(null)
+    },
+    [setWorkingDocument, setSelected],
+  )
+
+  const onFlipCardImage = useCallback(
+    (cardId: string) => {
+      const doc = flipCardImagePosition(workingDocRef.current, cardId)
+      setWorkingDocument(doc)
+    },
+    [setWorkingDocument],
+  )
+
   const onFolderSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const list = Array.from(event.target.files ?? [])
     event.target.value = ''
@@ -290,6 +320,9 @@ export function EditorShell({
         onApplyImage={onApplyImage}
         onReplaceImage={onReplaceImage}
         onDone={() => setSelected(null)}
+        onAddCardAfter={onAddCardAfter}
+        onDeleteCard={onDeleteCard}
+        onFlipCardImage={onFlipCardImage}
       />
 
       <main className="px-3 py-6 md:px-6">

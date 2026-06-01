@@ -14,6 +14,9 @@ type FloatingToolbarProps = {
   onApplyImage: () => void
   onReplaceImage: (file: File) => void
   onDone: () => void
+  onAddCardAfter: (cardId: string) => void
+  onDeleteCard: (cardId: string) => void
+  onFlipCardImage: (cardId: string) => void
 }
 
 export function FloatingToolbar(props: FloatingToolbarProps) {
@@ -21,8 +24,43 @@ export function FloatingToolbar(props: FloatingToolbarProps) {
   const { selected } = props
   if (!selected) return null
 
+  const cardId = selected.cardId
+
   return (
-    <div className="sticky top-[66px] z-10 mx-auto mt-3 w-full max-w-[980px] rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className="sticky top-[66px] z-10 mx-auto mt-3 w-full max-w-[980px] flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      {cardId ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Tarjeta
+          </span>
+          <button
+            type="button"
+            onClick={() => props.onAddCardAfter(cardId)}
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+          >
+            + Agregar tarjeta abajo
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onFlipCardImage(cardId)}
+            className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            Imagen ⇄ (izquierda/derecha)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('¿Eliminar esta tarjeta? No se puede deshacer (salvo Restaurar original).')) {
+                props.onDeleteCard(cardId)
+              }
+            }}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+          >
+            Eliminar tarjeta
+          </button>
+        </div>
+      ) : null}
+      
       {selected.kind === 'text' ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-700">Editando texto ({selected.tagName.toUpperCase()})</p>
@@ -118,6 +156,6 @@ export function FloatingToolbar(props: FloatingToolbarProps) {
           </div>
         </div>
       ) : null}
-    </div>
+      </div>
   )
 }

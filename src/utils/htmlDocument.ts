@@ -1,6 +1,7 @@
 import type { EditableKind, SelectedElementData } from '../types'
 import { resolveImageSrc } from './imageResolver'
 import { normalizeImageUrl } from './imageUrl'
+import { detectAndMarkCards } from './cardOperations'
 import type { ImageAsset } from '../types'
 
 const EDITABLE_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,a,button,img'
@@ -26,6 +27,7 @@ export function withEditorBindings(doc: Document): Document {
     }
     index += 1
   })
+  detectAndMarkCards(clone)
   return clone
 }
 
@@ -152,6 +154,11 @@ button.visual-editor-editable[contenteditable="true"] {
 .visual-editor-img-url-btn:hover {
   background: rgba(0, 80, 110, 0.95);
 }
+/* Resalte sutil cuando hay un elemento de la tarjeta seleccionado */
+.visual-editor-card.visual-editor-card-active {
+  outline: 2px dashed rgba(0, 56, 79, 0.55);
+  outline-offset: 4px;
+}
 `
   doc.head.appendChild(style)
 }
@@ -222,10 +229,16 @@ export function buildPreviewHtml(
   return serializeDocument(doc)
 }
 
+function findCardIdForElement(el: Element): string | undefined {
+  const card = el.closest('[data-card-id]')
+  return card?.getAttribute('data-card-id') ?? undefined
+}
+
 export function getSelectedElementData(el: Element): SelectedElementData | null {
   const id = el.getAttribute('data-editor-id')
   if (!id) return null
 
+  const cardId = findCardIdForElement(el)
   const tagName = el.tagName.toLowerCase()
   if (tagName === 'img') {
     const img = el as HTMLImageElement
@@ -233,6 +246,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
       id,
       kind: 'image',
       tagName,
+      cardId,
       src: img.getAttribute('src') ?? '',
       originalSrc: img.getAttribute('data-editor-original-src') ?? img.getAttribute('src') ?? '',
       alt: img.getAttribute('alt') ?? '',
@@ -253,6 +267,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
       id,
       kind: 'link',
       tagName,
+      cardId,
       text: el.textContent ?? '',
       href,
     }
@@ -262,6 +277,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
     id,
     kind: 'text',
     tagName,
+    cardId,
     text: el.textContent ?? '',
   }
 }

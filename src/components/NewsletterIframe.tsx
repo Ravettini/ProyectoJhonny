@@ -37,12 +37,19 @@ export function NewsletterIframe({
       const doc = iframe.contentDocument
       if (!doc?.documentElement) return
 
+      doc.querySelectorAll('.visual-editor-card-active').forEach((el) => {
+        el.classList.remove('visual-editor-card-active')
+      })
       if (selectedId) {
         doc.querySelectorAll('.visual-editor-selected').forEach((el) => {
           el.classList.remove('visual-editor-selected')
         })
         const selected = doc.querySelector(`[data-editor-id="${selectedId}"]`)
-        if (selected) selected.classList.add('visual-editor-selected')
+        if (selected) {
+          selected.classList.add('visual-editor-selected')
+          const card = selected.closest('[data-card-id]')
+          if (card) card.classList.add('visual-editor-card-active')
+        }
       }
 
       const handleImageFileChange = (event: Event) => {
@@ -108,7 +115,12 @@ export function NewsletterIframe({
         doc.querySelectorAll('.visual-editor-selected').forEach((el) => {
           el.classList.remove('visual-editor-selected')
         })
+        doc.querySelectorAll('.visual-editor-card-active').forEach((el) => {
+          el.classList.remove('visual-editor-card-active')
+        })
         editable.classList.add('visual-editor-selected')
+        const card = editable.closest('[data-card-id]')
+        if (card) card.classList.add('visual-editor-card-active')
 
         const data = getSelectedElementData(editable)
         if (data) onElementClick(data)

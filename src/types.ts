@@ -9,6 +9,8 @@ export interface SelectedElementData {
   src?: string
   originalSrc?: string
   alt?: string
+  /** ID de la tarjeta (card) contenedora, si la hay. */
+  cardId?: string
 }
 
 export interface ImageAsset {
