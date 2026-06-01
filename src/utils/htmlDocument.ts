@@ -66,94 +66,6 @@ button.visual-editor-editable[contenteditable="true"] {
 [data-editor-id][contenteditable="true"] {
   -webkit-user-modify: read-write !important;
 }
-/* Solo preview: envoltorio + botón por imagen (no existe en el documento exportado) */
-.visual-editor-img-wrap {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: middle;
-  z-index: 0;
-}
-.visual-editor-img-wrap > img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-/* Label + input nativo: el usuario abre el archivo sin input.click() programático */
-.visual-editor-img-replace-label {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  z-index: 2147483646;
-  cursor: pointer;
-  display: inline-block;
-  margin: 0;
-  padding: 0;
-}
-.visual-editor-img-file {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  min-height: 100%;
-  opacity: 0.01;
-  cursor: pointer;
-  font-size: 0;
-  z-index: 2;
-}
-.visual-editor-img-replace-ui {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(0, 56, 79, 0.92);
-  color: #fff;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  pointer-events: none;
-}
-.visual-editor-img-replace-label:hover .visual-editor-img-replace-ui {
-  background: rgba(0, 80, 110, 0.95);
-}
-.visual-editor-img-url-bar {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  z-index: 2147483645;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.visual-editor-img-url-input {
-  flex: 1;
-  min-width: 0;
-  font-size: 11px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.95);
-  color: #0f172a;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-}
-.visual-editor-img-url-btn {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(0, 56, 79, 0.92);
-  color: #fff;
-  cursor: pointer;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-}
-.visual-editor-img-url-btn:hover {
-  background: rgba(0, 80, 110, 0.95);
-}
 /* Resalte sutil cuando hay un elemento de la tarjeta seleccionado */
 .visual-editor-card.visual-editor-card-active {
   outline: 2px dashed rgba(0, 56, 79, 0.55);
@@ -161,50 +73,6 @@ button.visual-editor-editable[contenteditable="true"] {
 }
 `
   doc.head.appendChild(style)
-}
-
-/** Envuelve cada img editable con un botón “Subir imagen” (solo para el HTML del iframe). */
-function wrapPreviewImagesWithReplaceControl(doc: Document): void {
-  const imgs = Array.from(doc.querySelectorAll('img[data-editor-id]'))
-  for (const img of imgs) {
-    const id = img.getAttribute('data-editor-id')
-    if (!id) continue
-    const parent = img.parentNode
-    if (!parent) continue
-    const wrap = doc.createElement('span')
-    wrap.className = 'visual-editor-img-wrap'
-    parent.insertBefore(wrap, img)
-    wrap.appendChild(img)
-    const urlBar = doc.createElement('div')
-    urlBar.className = 'visual-editor-img-url-bar'
-    const urlInput = doc.createElement('input')
-    urlInput.type = 'text'
-    urlInput.className = 'visual-editor-img-url-input'
-    urlInput.setAttribute('data-replace-img-id', id)
-    urlInput.placeholder = 'URL o enlace de Drive'
-    const urlBtn = doc.createElement('button')
-    urlBtn.type = 'button'
-    urlBtn.className = 'visual-editor-img-url-btn'
-    urlBtn.setAttribute('data-replace-img-id', id)
-    urlBtn.textContent = 'URL'
-    urlBar.appendChild(urlInput)
-    urlBar.appendChild(urlBtn)
-    wrap.appendChild(urlBar)
-
-    const label = doc.createElement('label')
-    label.className = 'visual-editor-img-replace-label'
-    const fileInput = doc.createElement('input')
-    fileInput.type = 'file'
-    fileInput.accept = 'image/*'
-    fileInput.className = 'visual-editor-img-file'
-    fileInput.setAttribute('data-replace-img-id', id)
-    const ui = doc.createElement('span')
-    ui.className = 'visual-editor-img-replace-ui'
-    ui.textContent = 'Subir'
-    label.appendChild(fileInput)
-    label.appendChild(ui)
-    wrap.appendChild(label)
-  }
 }
 
 export function buildPreviewHtml(
@@ -218,7 +86,6 @@ export function buildPreviewHtml(
     const resolved = normalizeImageUrl(resolveImageSrc(src, imageMap))
     img.setAttribute('src', resolved)
   })
-  wrapPreviewImagesWithReplaceControl(doc)
   /* Edición directa: sin esto el primer clic no alcanza para activar escritura en muchos casos */
   doc.querySelectorAll('[data-editor-id]').forEach((node) => {
     if (node.tagName.toLowerCase() === 'img') return
