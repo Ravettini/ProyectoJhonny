@@ -26,6 +26,19 @@ export function NewsletterIframe({
   const onImageUrlRef = useRef(onImageUrlById)
   onImageUrlRef.current = onImageUrlById
 
+  // Capturar scroll ANTES de que React aplique el nuevo srcDoc (durante render).
+  const lastPreviewRef = useRef(previewHtml)
+  const savedScrollRef = useRef<{ win: number; iframe: number } | null>(null)
+  if (lastPreviewRef.current !== previewHtml) {
+    const iframeDoc = iframeRef.current?.contentDocument
+    const iframeScroll = iframeDoc?.scrollingElement?.scrollTop ?? 0
+    savedScrollRef.current = {
+      win: typeof window !== 'undefined' ? window.scrollY : 0,
+      iframe: iframeScroll,
+    }
+    lastPreviewRef.current = previewHtml
+  }
+
   useEffect(() => {
     const iframe = iframeRef.current
     if (!iframe) return
@@ -156,12 +169,28 @@ export function NewsletterIframe({
       }
     }
 
+    const restoreScroll = () => {
+      const saved = savedScrollRef.current
+      if (!saved) return
+      const iframeDoc = iframeRef.current?.contentDocument
+      if (iframeDoc?.scrollingElement) {
+        iframeDoc.scrollingElement.scrollTop = saved.iframe
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: saved.win })
+      }
+      savedScrollRef.current = null
+    }
+
     const onFrameLoad = () => {
       bindToCurrentDocument()
+      // Doble RAF para esperar a que el contenido se mida antes de scrollear.
+      requestAnimationFrame(() => requestAnimationFrame(restoreScroll))
     }
 
     iframe.addEventListener('load', onFrameLoad)
     bindToCurrentDocument()
+    requestAnimationFrame(() => requestAnimationFrame(restoreScroll))
 
     return () => {
       iframe.removeEventListener('load', onFrameLoad)

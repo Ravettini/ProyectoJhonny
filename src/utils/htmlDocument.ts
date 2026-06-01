@@ -1,7 +1,7 @@
 import type { EditableKind, SelectedElementData } from '../types'
 import { resolveImageSrc } from './imageResolver'
 import { normalizeImageUrl } from './imageUrl'
-import { detectAndMarkCards } from './cardOperations'
+import { canFlipCard, detectAndMarkCards } from './cardOperations'
 import type { ImageAsset } from '../types'
 
 const EDITABLE_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,a,button,img'
@@ -66,10 +66,19 @@ button.visual-editor-editable[contenteditable="true"] {
 [data-editor-id][contenteditable="true"] {
   -webkit-user-modify: read-write !important;
 }
-/* Resalte sutil cuando hay un elemento de la tarjeta seleccionado */
+/* Tarjeta: borde punteado tenue al pasar el mouse, fuerte al estar activa */
+.visual-editor-card {
+  transition: outline-color 120ms ease, box-shadow 120ms ease;
+}
+.visual-editor-card:hover {
+  outline: 2px dashed rgba(6, 182, 212, 0.45);
+  outline-offset: 6px;
+  cursor: pointer;
+}
 .visual-editor-card.visual-editor-card-active {
-  outline: 2px dashed rgba(0, 56, 79, 0.55);
-  outline-offset: 4px;
+  outline: 3px dashed rgb(6, 182, 212);
+  outline-offset: 6px;
+  box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.08);
 }
 `
   doc.head.appendChild(style)
@@ -96,16 +105,20 @@ export function buildPreviewHtml(
   return serializeDocument(doc)
 }
 
-function findCardIdForElement(el: Element): string | undefined {
+function findCardContext(el: Element): { cardId?: string; cardFlippable?: boolean } {
   const card = el.closest('[data-card-id]')
-  return card?.getAttribute('data-card-id') ?? undefined
+  if (!card) return {}
+  return {
+    cardId: card.getAttribute('data-card-id') ?? undefined,
+    cardFlippable: canFlipCard(card),
+  }
 }
 
 export function getSelectedElementData(el: Element): SelectedElementData | null {
   const id = el.getAttribute('data-editor-id')
   if (!id) return null
 
-  const cardId = findCardIdForElement(el)
+  const { cardId, cardFlippable } = findCardContext(el)
   const tagName = el.tagName.toLowerCase()
   if (tagName === 'img') {
     const img = el as HTMLImageElement
@@ -114,6 +127,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
       kind: 'image',
       tagName,
       cardId,
+      cardFlippable,
       src: img.getAttribute('src') ?? '',
       originalSrc: img.getAttribute('data-editor-original-src') ?? img.getAttribute('src') ?? '',
       alt: img.getAttribute('alt') ?? '',
@@ -135,6 +149,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
       kind: 'link',
       tagName,
       cardId,
+      cardFlippable,
       text: el.textContent ?? '',
       href,
     }
@@ -145,6 +160,7 @@ export function getSelectedElementData(el: Element): SelectedElementData | null 
     kind: 'text',
     tagName,
     cardId,
+    cardFlippable,
     text: el.textContent ?? '',
   }
 }

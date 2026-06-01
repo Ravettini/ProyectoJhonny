@@ -11,6 +11,8 @@ export interface SelectedElementData {
   alt?: string
   /** ID de la tarjeta (card) contenedora, si la hay. */
   cardId?: string
+  /** Si la tarjeta admite invertir imagen/texto (section.note con clase reverse). */
+  cardFlippable?: boolean
 }
 
 export interface ImageAsset {

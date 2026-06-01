@@ -307,33 +307,37 @@ export function EditorShell({
         multiple
         onChange={onFolderSelected}
       />
-      <FloatingToolbar
-        selected={selected}
-        hrefValue={hrefValue}
-        onHrefValueChange={setHrefValue}
-        imageSrcValue={imageSrcValue}
-        onImageSrcValueChange={setImageSrcValue}
-        imageAltValue={imageAltValue}
-        onImageAltValueChange={setImageAltValue}
-        onApplyLink={onApplyLink}
-        onClearLink={onClearLink}
-        onApplyImage={onApplyImage}
-        onReplaceImage={onReplaceImage}
-        onDone={() => setSelected(null)}
-        onAddCardAfter={onAddCardAfter}
-        onDeleteCard={onDeleteCard}
-        onFlipCardImage={onFlipCardImage}
-      />
+      <main className="mx-auto grid w-full max-w-[1400px] gap-4 px-3 py-5 md:px-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0">
+          <NewsletterIframe
+            previewHtml={previewHtml}
+            selectedId={selected?.id ?? null}
+            onElementClick={updateSelectedFields}
+            onTextBlur={onTextBlur}
+            onImageUploadById={onImageUploadById}
+            onImageUrlById={onImageUrlById}
+          />
+        </div>
 
-      <main className="px-3 py-6 md:px-6">
-        <NewsletterIframe
-          previewHtml={previewHtml}
-          selectedId={selected?.id ?? null}
-          onElementClick={updateSelectedFields}
-          onTextBlur={onTextBlur}
-          onImageUploadById={onImageUploadById}
-          onImageUrlById={onImageUrlById}
-        />
+        <aside className="lg:sticky lg:top-[88px] lg:self-start">
+          <FloatingToolbar
+            selected={selected}
+            hrefValue={hrefValue}
+            onHrefValueChange={setHrefValue}
+            imageSrcValue={imageSrcValue}
+            onImageSrcValueChange={setImageSrcValue}
+            imageAltValue={imageAltValue}
+            onImageAltValueChange={setImageAltValue}
+            onApplyLink={onApplyLink}
+            onClearLink={onClearLink}
+            onApplyImage={onApplyImage}
+            onReplaceImage={onReplaceImage}
+            onDone={() => setSelected(null)}
+            onAddCardAfter={onAddCardAfter}
+            onDeleteCard={onDeleteCard}
+            onFlipCardImage={onFlipCardImage}
+          />
+        </aside>
       </main>
     </div>
   )

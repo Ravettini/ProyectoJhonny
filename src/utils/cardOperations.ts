@@ -1,6 +1,7 @@
-/**
- * Detección y manipulación de "tarjetas" (cards) en newsletters.
- * Una tarjeta = contenedor que tiene una imagen + texto/CTA en columnas (típico newsletter por tabla).
+﻿/**
+ * Deteccion y manipulacion de "tarjetas" (cards) en newsletters.
+ * Para newsletters con section.note, el flip es toggle de clase "reverse"
+ * (el CSS del newsletter ya invierte columnas y border-radius).
  */
 
 const CARD_ATTR = 'data-card-id'
@@ -12,46 +13,70 @@ function isBodyOrHtml(el: Element | null): boolean {
   return tag === 'body' || tag === 'html'
 }
 
-/**
- * Busca el contenedor "tarjeta" para una imagen.
- * Heurística: el primer ancestro `<tr>` con 2+ celdas, o si no existe, la `<table>` más cercana.
- */
+function isLayoutContainer(el: Element): boolean {
+  return ['tr', 'td', 'table', 'tbody', 'div', 'section', 'article'].includes(
+    el.tagName.toLowerCase(),
+  )
+}
+
+function hasMeaningfulText(el: Element): boolean {
+  if (el.querySelector('h1,h2,h3,h4,h5,h6,p,a,button')) return true
+  return (el.textContent ?? '').replace(/\s+/g, ' ').trim().length >= 10
+}
+
+function looksLikeNewsCard(el: Element): boolean {
+  return Boolean(el.querySelector('img')) && hasMeaningfulText(el)
+}
+
+function isNoteSection(el: Element): boolean {
+  return el.tagName.toLowerCase() === 'section' && el.classList.contains('note')
+}
+
+function isFeaturedSection(el: Element): boolean {
+  return el.tagName.toLowerCase() === 'section' && el.classList.contains('featured')
+}
+
+function isKnownCardSection(el: Element): boolean {
+  return isNoteSection(el) || isFeaturedSection(el)
+}
+
 function findCardContainerForImage(img: Element): Element | null {
   let el: Element | null = img.parentElement
-  let fallbackTable: Element | null = null
+  let fallbackLayout: Element | null = null
   while (el && !isBodyOrHtml(el)) {
-    const tag = el.tagName.toLowerCase()
-    if (tag === 'tr') {
-      const tds = el.querySelectorAll(':scope > td, :scope > th')
-      if (tds.length >= 2) return el
-    }
-    if (tag === 'table' && !fallbackTable) {
-      fallbackTable = el
+    if (isLayoutContainer(el)) {
+      fallbackLayout ??= el
+      if (looksLikeNewsCard(el)) return el
     }
     el = el.parentElement
   }
-  return fallbackTable
+  return fallbackLayout
 }
 
-/**
- * Marca todas las tarjetas detectadas con `data-card-id` y la clase `visual-editor-card`.
- * Se ejecuta una sola vez al cargar y luego cada vez que cambia la estructura.
- */
+function detectKnownCardSections(doc: Document): Element[] {
+  return Array.from(doc.querySelectorAll('section.note, section.featured'))
+}
+
+function detectCardsHeuristic(doc: Document): Element[] {
+  const cards: Element[] = []
+  const seen = new Set<Element>()
+  Array.from(doc.querySelectorAll('img')).forEach((img) => {
+    const card = findCardContainerForImage(img)
+    if (!card || seen.has(card)) return
+    seen.add(card)
+    cards.push(card)
+  })
+  return cards
+}
+
 export function detectAndMarkCards(doc: Document): void {
   doc.querySelectorAll(`[${CARD_ATTR}]`).forEach((el) => {
     el.removeAttribute(CARD_ATTR)
     el.classList.remove(CARD_CLASS)
   })
 
-  const imgs = Array.from(doc.querySelectorAll('img'))
-  const cards: Element[] = []
-  const seen = new Set<Element>()
-  for (const img of imgs) {
-    const card = findCardContainerForImage(img)
-    if (!card || seen.has(card)) continue
-    seen.add(card)
-    cards.push(card)
-  }
+  const known = detectKnownCardSections(doc)
+  const cards = known.length > 0 ? known : detectCardsHeuristic(doc)
 
   cards.forEach((card, idx) => {
     card.setAttribute(CARD_ATTR, `card-${idx}`)
@@ -59,26 +84,34 @@ export function detectAndMarkCards(doc: Document): void {
   })
 }
 
-/** Renumera todos los `data-editor-id` para que no haya duplicados después de clonar. */
+export function canFlipCard(card: Element): boolean {
+  return isKnownCardSection(card)
+}
+
 function renumberEditorIds(doc: Document): void {
-  const nodes = doc.querySelectorAll('[data-editor-id]')
-  nodes.forEach((node, idx) => {
+  doc.querySelectorAll('[data-editor-id]').forEach((node, idx) => {
     node.setAttribute('data-editor-id', `editable-${idx}`)
   })
 }
 
-/** Limpia clases/atributos de selección y wraps de preview (los reaplica buildPreviewHtml). */
 function cleanPreviewArtifacts(card: Element): void {
   card.querySelectorAll('.visual-editor-selected').forEach((el) => {
     el.classList.remove('visual-editor-selected')
   })
-  card.querySelectorAll('.visual-editor-img-wrap').forEach((wrap) => {
-    const img = wrap.querySelector('img')
-    if (img && wrap.parentNode) {
-      wrap.parentNode.insertBefore(img, wrap)
-    }
-    wrap.remove()
-  })
+  card.classList.remove('visual-editor-card-active')
+}
+
+/**
+ * Detecta un "separador" entre tarjetas: un hermano sin imagen y con muy poco
+ * texto (típicamente la línea punteada de los newsletters).
+ */
+function isSeparatorLike(el: Element | null): boolean {
+  if (!el) return false
+  if (el.hasAttribute(CARD_ATTR)) return false
+  if (el.querySelector('img')) return false
+  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  if (text.length > 12) return false
+  return true
 }
 
 export function addCardAfter(doc: Document, cardId: string): Document {
@@ -90,7 +123,17 @@ export function addCardAfter(doc: Document, cardId: string): Document {
   cleanPreviewArtifacts(newCard)
   newCard.classList.remove('visual-editor-selected')
 
-  card.parentNode.insertBefore(newCard, card.nextSibling)
+  const separatorTemplate =
+    (isSeparatorLike(card.previousElementSibling) ? card.previousElementSibling : null) ??
+    (isSeparatorLike(card.nextElementSibling) ? card.nextElementSibling : null)
+
+  let insertionAnchor: Node = card
+  if (separatorTemplate) {
+    const newSeparator = separatorTemplate.cloneNode(true) as Element
+    card.parentNode.insertBefore(newSeparator, insertionAnchor.nextSibling)
+    insertionAnchor = newSeparator
+  }
+  card.parentNode.insertBefore(newCard, insertionAnchor.nextSibling)
 
   renumberEditorIds(clone)
   detectAndMarkCards(clone)
@@ -109,40 +152,75 @@ export function removeCard(doc: Document, cardId: string): Document {
 }
 
 /**
- * Invierte la posición de la imagen dentro de una tarjeta.
- * Funciona para `<tr>` con varias celdas (caso típico) reordenando los `<td>` directos.
+ * Devuelve una nueva cadena de estilos con la propiedad indicada presente con
+ * el valor dado; si ya existía, se reemplaza, y si no, se agrega al final.
  */
+function setStyleProperty(style: string | null, property: string, value: string): string {
+  const base = (style ?? '').trim()
+  const re = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*[^;]*;?`, 'i')
+  const stripped = base.replace(re, '').replace(/^;\s*/, '').trim()
+  const prefix = stripped.length === 0 ? '' : stripped.endsWith(';') ? `${stripped} ` : `${stripped}; `
+  return `${prefix}${property}: ${value}`
+}
+
+function getStyleProperty(style: string | null, property: string): string | null {
+  if (!style) return null
+  const match = style.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i'))
+  return match ? match[1].trim() : null
+}
+
+/**
+ * Flip de section.featured. Como el CSS del newsletter no tiene una variante
+ * .featured.reverse, hacemos dos cosas para mantener la consistencia visual:
+ *  1. Intercambiamos el orden DOM de la imagen (`<img class="photo">`) y el
+ *     bloque de texto (`<div class="featured-copy">`).
+ *  2. Invertimos `grid-template-columns` inline para que el bloque de texto
+ *     siga ocupando la columna más ancha y la imagen la más angosta.
+ */
+function flipFeaturedSection(card: Element): boolean {
+  const img = card.querySelector(':scope > img')
+  const copy = card.querySelector(':scope > div')
+  if (!img || !copy) return false
+
+  if (img.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    card.insertBefore(copy, img)
+  } else {
+    card.insertBefore(img, copy)
+  }
+
+  const style = card.getAttribute('style')
+  const current = getStyleProperty(style, 'grid-template-columns')
+  let newColumns: string
+  if (current) {
+    const parts = current.split(/\s+/).filter(Boolean)
+    if (parts.length >= 2) {
+      newColumns = parts.slice().reverse().join(' ')
+    } else {
+      newColumns = parts.join(' ')
+    }
+  } else {
+    newColumns = '1.15fr .85fr'
+  }
+  card.setAttribute('style', setStyleProperty(style, 'grid-template-columns', newColumns))
+  return true
+}
+
 export function flipCardImagePosition(doc: Document, cardId: string): Document {
   const clone = doc.cloneNode(true) as Document
   const card = clone.querySelector(`[${CARD_ATTR}="${cardId}"]`)
   if (!card) return doc
 
-  const tag = card.tagName.toLowerCase()
-  if (tag === 'tr') {
-    const cells = Array.from(card.querySelectorAll(':scope > td, :scope > th'))
-    if (cells.length < 2) return doc
-    const imgCellIdx = cells.findIndex((cell) => cell.querySelector('img'))
-    if (imgCellIdx === -1) return doc
-    const otherIdx = imgCellIdx === 0 ? cells.length - 1 : 0
-    const a = cells[imgCellIdx]
-    const b = cells[otherIdx]
-    const parent = card
-    const marker = clone.createTextNode('')
-    parent.insertBefore(marker, a)
-    parent.insertBefore(a, b)
-    parent.insertBefore(b, marker)
-    marker.remove()
-    return clone
+  let changed = false
+  if (isNoteSection(card)) {
+    card.classList.toggle('reverse')
+    changed = true
+  } else if (isFeaturedSection(card)) {
+    changed = flipFeaturedSection(card)
   }
 
-  // Fallback para tarjetas que no son <tr>: reordenar primer hijo con imagen vs los demás.
-  const childWithImg = Array.from(card.children).find((c) => c.querySelector('img'))
-  if (!childWithImg) return doc
-  const firstChild = card.firstElementChild
-  if (firstChild === childWithImg) {
-    card.appendChild(childWithImg)
-  } else {
-    card.insertBefore(childWithImg, firstChild)
-  }
+  if (!changed) return doc
+
+  renumberEditorIds(clone)
+  detectAndMarkCards(clone)
   return clone
 }
