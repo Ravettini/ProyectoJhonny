@@ -1,7 +1,7 @@
 import type { EditableKind, SelectedElementData } from '../types'
 import { resolveImageSrc } from './imageResolver'
 import { normalizeImageUrl } from './imageUrl'
-import { canFlipCard, detectAndMarkCards } from './cardOperations'
+import { canFlipCard, detectAndMarkCards, normalizeNoteCardStructure } from './cardOperations'
 import type { ImageAsset } from '../types'
 
 const EDITABLE_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,a,button,img'
@@ -13,6 +13,7 @@ export function parseHtmlToDocument(rawHtml: string): Document {
 
 export function withEditorBindings(doc: Document): Document {
   const clone = doc.cloneNode(true) as Document
+  normalizeNoteCardStructure(clone)
   const nodes = clone.querySelectorAll(EDITABLE_SELECTOR)
   let index = 0
   nodes.forEach((node) => {
@@ -79,6 +80,27 @@ button.visual-editor-editable[contenteditable="true"] {
   outline: 3px dashed rgb(6, 182, 212);
   outline-offset: 6px;
   box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.08);
+}
+/* Refuerzo de border-radius en cards: si la card pierde su .note-media por
+   alguna edición o copy/paste, igual queremos que la imagen se vea con el
+   redondeo correcto. */
+section.note { overflow: hidden; }
+section.note > img,
+section.note > a > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+section.note .note-media,
+section.note > a,
+section.note > img {
+  border-radius: 22px 0 0 22px;
+}
+section.note.reverse .note-media,
+section.note.reverse > a,
+section.note.reverse > img {
+  border-radius: 0 22px 22px 0;
 }
 `
   doc.head.appendChild(style)
@@ -185,6 +207,7 @@ function applyImageLinkWrap(doc: Document, img: HTMLImageElement, linkHref: stri
     parent.setAttribute('href', href)
     parent.setAttribute('target', '_blank')
     parent.setAttribute('rel', 'noopener noreferrer')
+    ensureAnchorFillsMedia(parent, img)
     return
   }
 
@@ -194,6 +217,51 @@ function applyImageLinkWrap(doc: Document, img: HTMLImageElement, linkHref: stri
   a.setAttribute('rel', 'noopener noreferrer')
   img.parentNode?.insertBefore(a, img)
   a.appendChild(img)
+  ensureAnchorFillsMedia(a, img)
+}
+
+/**
+ * Cuando el <a> está dentro de un contenedor de imagen (.note-media, .feat-media, etc.)
+ * que usa `position:relative` + `overflow:hidden` para recortar con border-radius,
+ * el <a> debe ocupar todo el contenedor y el <img> dentro debe ser bloque al 100%.
+ * Así el recorte (border-radius) se sigue aplicando correctamente.
+ */
+function ensureAnchorFillsMedia(anchor: Element, img: HTMLImageElement): void {
+  const media = anchor.closest('.note-media, .feat-media, .featured-media, .hero-media')
+  if (!media) return
+  const aEl = anchor as HTMLElement
+  const prev = aEl.getAttribute('style') ?? ''
+  const declarations = [
+    'display:block',
+    'position:absolute',
+    'inset:0',
+    'width:100%',
+    'height:100%',
+    'line-height:0',
+    'text-decoration:none',
+  ]
+  const cleaned = prev
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (!s) return false
+      const key = s.split(':')[0]?.trim().toLowerCase()
+      return !['display', 'position', 'inset', 'width', 'height', 'line-height', 'text-decoration'].includes(key)
+    })
+  aEl.setAttribute('style', [...cleaned, ...declarations].join('; '))
+  const prevImg = img.getAttribute('style') ?? ''
+  const cleanedImg = prevImg
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (!s) return false
+      const key = s.split(':')[0]?.trim().toLowerCase()
+      return !['width', 'height', 'object-fit', 'display'].includes(key)
+    })
+  img.setAttribute(
+    'style',
+    [...cleanedImg, 'width:100%', 'height:100%', 'object-fit:cover', 'display:block'].join('; '),
+  )
 }
 
 /** Botón suelto → enlace con las mismas clases/estilo (típico en newsletters tipo “botón”). */

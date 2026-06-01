@@ -1,5 +1,3 @@
-import { serializeDocument } from './htmlDocument'
-
 /** Quita marcas del editor del documento (mutación in-place sobre el clon). */
 export function stripEditorMarkupFromDoc(doc: Document): void {
   doc.querySelectorAll('[data-editor-id]').forEach((el) => {
@@ -33,8 +31,14 @@ export function stripEditorMarkupFromDoc(doc: Document): void {
   }
 }
 
+// Importación dinámica para evitar ciclo con exportEmailHtml (que importa de aquí).
+import { buildEmailHtml } from './exportEmailHtml'
+
+/**
+ * HTML que se descarga / copia / mete en el ZIP. Pasa siempre por el exportador
+ * email-friendly (tablas + estilos inline) para que sea compatible con Doppler,
+ * Gmail, Outlook y otros clientes de email.
+ */
 export function buildExportHtml(workingDocument: Document): string {
-  const doc = workingDocument.cloneNode(true) as Document
-  stripEditorMarkupFromDoc(doc)
-  return serializeDocument(doc)
+  return buildEmailHtml(workingDocument)
 }

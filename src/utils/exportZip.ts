@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import type { ImageAsset } from '../types'
-import { serializeDocument } from './htmlDocument'
+import { buildEmailHtml } from './exportEmailHtml'
 import { stripEditorMarkupFromDoc } from './exportHtml'
 import { findImageAssetForSrc } from './imageResolver'
 
@@ -105,7 +105,7 @@ export async function buildNewsletterZip(
   }
 
   stripEditorMarkupFromDoc(doc)
-  zip.file('newsletter.html', serializeDocument(doc))
+  zip.file('newsletter.html', buildEmailHtml(doc))
 
   return zip.generateAsync({
     type: 'blob',

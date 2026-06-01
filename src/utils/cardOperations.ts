@@ -19,6 +19,49 @@ function isLayoutContainer(el: Element): boolean {
   )
 }
 
+/**
+ * Repara cards `section.note` cuya estructura interna se rompió (por ediciones,
+ * envoltorios de enlace, copy/paste, etc.). Garantiza:
+ *  - El <img> queda dentro de un <div class="note-media"> (o, si está dentro de
+ *    un <a>, el <a> queda dentro del .note-media).
+ *  - El texto (h3, p, botón) queda dentro de un <article class="note-card">.
+ * Si ya están bien armadas, no toca nada.
+ */
+export function normalizeNoteCardStructure(doc: Document): void {
+  const notes = doc.querySelectorAll('section.note')
+  notes.forEach((note) => {
+    const img = note.querySelector('img')
+    if (img) {
+      const mediaAncestor = img.closest('.note-media')
+      if (!mediaAncestor || !note.contains(mediaAncestor)) {
+        let wrap: Element = img
+        const parentA = img.parentElement
+        if (parentA && parentA.tagName.toLowerCase() === 'a' && note.contains(parentA)) {
+          wrap = parentA
+        }
+        const media = doc.createElement('div')
+        media.className = 'note-media'
+        wrap.parentNode?.insertBefore(media, wrap)
+        media.appendChild(wrap)
+      }
+    }
+
+    if (!note.querySelector('.note-card')) {
+      const stray = Array.from(note.children).filter((child) => {
+        if (child.matches('.note-media')) return false
+        if (child.matches('br')) return false
+        return child.matches('h1,h2,h3,h4,h5,h6,p,a,button,ul,ol,div,span')
+      })
+      if (stray.length > 0) {
+        const article = doc.createElement('article')
+        article.className = 'note-card'
+        stray[0].parentNode?.insertBefore(article, stray[0])
+        stray.forEach((s) => article.appendChild(s))
+      }
+    }
+  })
+}
+
 function hasMeaningfulText(el: Element): boolean {
   if (el.querySelector('h1,h2,h3,h4,h5,h6,p,a,button')) return true
   return (el.textContent ?? '').replace(/\s+/g, ' ').trim().length >= 10
@@ -74,6 +117,8 @@ export function detectAndMarkCards(doc: Document): void {
     el.removeAttribute(CARD_ATTR)
     el.classList.remove(CARD_CLASS)
   })
+
+  normalizeNoteCardStructure(doc)
 
   const known = detectKnownCardSections(doc)
   const cards = known.length > 0 ? known : detectCardsHeuristic(doc)
