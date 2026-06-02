@@ -22,6 +22,7 @@ import {
   removeSectionTitle,
 } from '../utils/cardOperations'
 import { FloatingToolbar } from './FloatingToolbar'
+import { MobilePreviewModal } from './MobilePreviewModal'
 import { NewsletterIframe } from './NewsletterIframe'
 import { TopBar } from './TopBar'
 
@@ -68,6 +69,7 @@ export function EditorShell({
   const [imageSrcValue, setImageSrcValue] = useState('')
   const [imageAltValue, setImageAltValue] = useState('')
   const [imageLinkValue, setImageLinkValue] = useState('')
+  const [previewHtmlSnapshot, setPreviewHtmlSnapshot] = useState<string | null>(null)
 
   useEffect(() => {
     const input = folderInputRef.current
@@ -273,6 +275,14 @@ export function EditorShell({
     await navigator.clipboard.writeText(html)
   }
 
+  const onOpenPreview = useCallback(() => {
+    setPreviewHtmlSnapshot(buildExportHtml(workingDocRef.current))
+  }, [])
+
+  const onClosePreview = useCallback(() => {
+    setPreviewHtmlSnapshot(null)
+  }, [])
+
   const onRestore = () => {
     setWorkingDocument(originalDocument.cloneNode(true) as Document)
     setSelected(null)
@@ -348,6 +358,7 @@ export function EditorShell({
         onLoadOther={onLoadAnother}
         onLoadFolder={() => folderInputRef.current?.click()}
         onAddSection={onAddSectionAtEnd}
+        onPreview={onOpenPreview}
         onDownload={onDownload}
         onDownloadZip={onDownloadZip}
         onCopy={onCopy}
@@ -399,6 +410,10 @@ export function EditorShell({
           />
         </aside>
       </main>
+
+      {previewHtmlSnapshot !== null && (
+        <MobilePreviewModal html={previewHtmlSnapshot} onClose={onClosePreview} />
+      )}
     </div>
   )
 }

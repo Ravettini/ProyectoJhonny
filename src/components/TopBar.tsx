@@ -2,6 +2,7 @@ type TopBarProps = {
   onLoadOther: () => void
   onLoadFolder: () => void
   onAddSection: () => void
+  onPreview: () => void
   onDownload: () => void
   onDownloadZip: () => void
   onCopy: () => void
@@ -12,6 +13,7 @@ export function TopBar({
   onLoadOther,
   onLoadFolder,
   onAddSection,
+  onPreview,
   onDownload,
   onDownloadZip,
   onCopy,
@@ -43,6 +45,17 @@ export function TopBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onPreview}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300 bg-cyan-50 px-3 py-1.5 text-sm font-medium text-cyan-800 transition hover:bg-cyan-100"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+              <path strokeLinecap="round" d="M10 18.5h4" />
+            </svg>
+            Ver en móvil
+          </button>
           <ToolbarButton onClick={onCopy} label="Copiar HTML" variant="ghost" />
           <ToolbarButton onClick={onDownload} label="Solo HTML" variant="outline" />
           <button

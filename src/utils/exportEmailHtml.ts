@@ -138,17 +138,20 @@ function renderFeatured(el: Element): string {
 
   const children = Array.from(el.children)
   const imageFirst = children.indexOf(img) < children.indexOf(copy)
-  const useRtl = !imageFirst
+  const reverseLayout = !imageFirst
 
   const h2 = copy.querySelector('h2')
   const paragraphs = Array.from(copy.querySelectorAll('p'))
   const btn = copy.querySelector('a, button')
 
+  const IMG_COL = 260
+  const TEXT_COL = MAX_WIDTH - IMG_COL
+
   const innerImg = imgTag(img, {
-    width: '100%',
-    styleExtra: `width:100%;max-width:100%;height:auto;`,
+    width: String(IMG_COL),
+    styleExtra: `width:100%;max-width:${IMG_COL}px;height:auto;display:block;`,
   })
-  const imgCell = `<td dir="ltr" valign="top" width="42%" class="feat-cell feat-img" style="vertical-align:top;padding:0;font-size:0;line-height:0;width:42%;background:${COLORS.azul};">${wrapInAnchorIfNeeded(img, innerImg)}</td>`
+  const imgContent = wrapInAnchorIfNeeded(img, innerImg)
 
   const headingHtml = h2
     ? `<h2 style="margin:0 0 8px;font-size:16px;line-height:1.15;font-weight:800;color:${COLORS.cyan};font-family:${FONT};">${inner(h2)}</h2>`
@@ -158,16 +161,22 @@ function renderFeatured(el: Element): string {
     .join('')
   const ctaHtml = btn ? renderButton(btn, 'yellow') : ''
 
-  const textCell = `<td dir="ltr" valign="middle" width="58%" class="feat-cell feat-text" style="vertical-align:middle;background:${COLORS.azul};color:${COLORS.blanco};padding:18px 18px 16px 18px;width:58%;font-family:${FONT};">
+  const textInner = `<div style="padding:18px 18px 16px;color:${COLORS.blanco};font-family:${FONT};text-align:left;">
     ${headingHtml}${paragraphsHtml}${ctaHtml}
-  </td>`
+  </div>`
 
-  const rtlAttr = useRtl ? ' dir="rtl"' : ''
-  return `<tr><td style="padding:0;background:${COLORS.azul};">
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background:${COLORS.azul};"${rtlAttr}>
-    <tr>${imgCell}${textCell}</tr>
-  </table>
-</td></tr>`
+  return renderFluidPair({
+    leftWidth: IMG_COL,
+    rightWidth: TEXT_COL,
+    leftContent: imgContent,
+    rightContent: textInner,
+    reverseDesktop: reverseLayout,
+    rowPadding: '0',
+    rowBackground: COLORS.azul,
+    leftBackground: COLORS.azul,
+    rightBackground: COLORS.azul,
+    extraClass: 'feat',
+  })
 }
 
 function renderBanner(el: Element): string {
@@ -205,18 +214,14 @@ function renderNote(el: Element): string {
   const paragraphs = Array.from(card.querySelectorAll('p'))
   const btn = card.querySelector('a, button')
 
-  // Desktop: la imagen va a la IZQUIERDA en cards normales y a la DERECHA en
-  // cards reverse. Lo logramos con dir="rtl" sobre la table (que invierte
-  // celdas en desktop) y mantenemos el orden DOM "imagen primero, texto
-  // segundo" para que en móvil se apilen con la imagen arriba siempre.
-  const mediaRadius = isReverse ? '0 22px 22px 0' : '22px 0 0 22px'
-  const cardRadius = isReverse ? '22px 0 0 22px' : '0 22px 22px 0'
+  const INNER = MAX_WIDTH - 44 // 576 (menos padding lateral 22 + 22)
+  const COL = Math.floor(INNER / 2)
 
   const innerImg = imgTag(img, {
-    width: '100%',
-    styleExtra: `width:100%;max-width:100%;height:auto;border-radius:${mediaRadius};`,
+    width: String(COL),
+    styleExtra: `width:100%;max-width:${COL}px;height:auto;display:block;border-radius:16px;`,
   })
-  const imgCell = `<td dir="ltr" valign="top" width="50%" class="note-cell note-img" style="vertical-align:top;padding:0;font-size:0;line-height:0;width:50%;">${wrapInAnchorIfNeeded(img, innerImg)}</td>`
+  const imgContent = wrapInAnchorIfNeeded(img, innerImg)
 
   const headingHtml = h3
     ? `<h3 style="margin:0 0 10px;font-size:14px;line-height:1.2;font-weight:800;color:${COLORS.azul};font-family:${FONT};">${inner(h3)}</h3>`
@@ -226,15 +231,84 @@ function renderNote(el: Element): string {
     .join('')
   const ctaHtml = btn ? renderButton(btn) : ''
 
-  const textCell = `<td dir="ltr" valign="middle" width="50%" class="note-cell note-text" style="vertical-align:middle;background:${COLORS.cyanClaro};padding:18px 16px;border-radius:${cardRadius};width:50%;font-family:${FONT};">
+  const textInner = `<div style="padding:18px 16px;color:${COLORS.azul};font-family:${FONT};text-align:left;">
     ${headingHtml}${paragraphsHtml}${ctaHtml}
-  </td>`
+  </div>`
 
-  const rtlAttr = isReverse ? ' dir="rtl"' : ''
-  return `<tr><td style="padding:18px 22px;background:${COLORS.blanco};">
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"${rtlAttr}>
-    <tr>${imgCell}${textCell}</tr>
-  </table>
+  return renderFluidPair({
+    leftWidth: COL,
+    rightWidth: COL,
+    leftContent: imgContent,
+    rightContent: textInner,
+    reverseDesktop: isReverse,
+    rowPadding: '18px 22px',
+    rowBackground: COLORS.blanco,
+    rightBackground: COLORS.cyanClaro,
+    rightRadius: '16px',
+    extraClass: 'note',
+  })
+}
+
+/**
+ * Renderiza un par "imagen + texto" usando el Fluid Hybrid Approach:
+ *  - En desktop (>= ~520px): dos columnas lado a lado (vía <div inline-block>
+ *    en clientes modernos y <table> con celdas en Outlook gracias al comentario
+ *    condicional <!--[if mso]-->).
+ *  - En mobile: los <div> con `max-width` y `width:100%` se apilan
+ *    naturalmente, sin depender de @media queries (Gmail Android no las
+ *    aplica de forma confiable). La imagen siempre queda arriba porque va
+ *    primero en el DOM.
+ *  - Para "reverse" (imagen a la derecha en desktop), aplicamos
+ *    `direction:rtl` en el wrapper exterior: invierte el orden visual de los
+ *    inline-blocks sin afectar el orden DOM, así en mobile la imagen sigue
+ *    apareciendo arriba. En Outlook usamos celdas en el orden invertido
+ *    dentro del comentario condicional.
+ */
+function renderFluidPair(opts: {
+  leftWidth: number
+  rightWidth: number
+  leftContent: string
+  rightContent: string
+  reverseDesktop: boolean
+  rowPadding: string
+  rowBackground: string
+  leftBackground?: string
+  rightBackground?: string
+  rightRadius?: string
+  extraClass: 'note' | 'feat'
+}): string {
+  const {
+    leftWidth,
+    rightWidth,
+    leftContent,
+    rightContent,
+    reverseDesktop,
+    rowPadding,
+    rowBackground,
+    leftBackground = '',
+    rightBackground = '',
+    rightRadius = '',
+    extraClass,
+  } = opts
+
+  const leftBgStyle = leftBackground ? `background:${leftBackground};` : ''
+  const rightBgStyle = rightBackground ? `background:${rightBackground};` : ''
+  const rightRadiusStyle = rightRadius ? `border-radius:${rightRadius};` : ''
+
+  // ---- Outlook (mso): tabla real con celdas en el orden visual correcto ----
+  const msoLeftCell = `<td valign="top" width="${leftWidth}" style="vertical-align:top;padding:0;font-size:0;line-height:0;width:${leftWidth}px;${leftBgStyle}">${leftContent}</td>`
+  const msoRightCell = `<td valign="middle" width="${rightWidth}" style="vertical-align:middle;padding:0;width:${rightWidth}px;${rightBgStyle}${rightRadiusStyle}">${rightContent}</td>`
+  const msoRow = reverseDesktop ? `${msoRightCell}${msoLeftCell}` : `${msoLeftCell}${msoRightCell}`
+  const mso = `<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="${leftWidth + rightWidth}" style="width:${leftWidth + rightWidth}px;"><tr>${msoRow}</tr></table><![endif]-->`
+
+  // ---- Modernos: divs inline-block que se apilan en mobile ----------------
+  const leftDiv = `<div class="stack-col stack-${extraClass}-img" style="display:inline-block;vertical-align:top;width:100%;max-width:${leftWidth}px;font-size:0;line-height:0;direction:ltr;${leftBgStyle}">${leftContent}</div>`
+  const rightDiv = `<div class="stack-col stack-${extraClass}-text" style="display:inline-block;vertical-align:top;width:100%;max-width:${rightWidth}px;direction:ltr;${rightBgStyle}${rightRadiusStyle}">${rightContent}</div>`
+  const dirStyle = reverseDesktop ? 'direction:rtl;' : ''
+  const fluid = `<!--[if !mso]><!--><div style="font-size:0;line-height:0;text-align:center;${dirStyle}">${leftDiv}${rightDiv}</div><!--<![endif]-->`
+
+  return `<tr><td style="padding:${rowPadding};background:${rowBackground};">
+${mso}${fluid}
 </td></tr>`
 }
 
@@ -331,6 +405,27 @@ function renderTopLevel(el: Element): string {
 
 /* ----------------------------- pre-process -------------------------------- */
 
+/**
+ * Asegura que TODO <a href> del documento abra en una pestaña nueva.
+ * Aplica a links en imágenes, en botones y a cualquier <a> dentro del texto.
+ * Sólo se omite cuando href empieza con '#' (anclas internas) o 'mailto:'/'tel:'.
+ */
+function forceLinksOpenInNewTab(doc: Document): void {
+  doc.querySelectorAll('a[href]').forEach((anchor) => {
+    const href = (anchor.getAttribute('href') ?? '').trim()
+    if (!href) return
+    const lower = href.toLowerCase()
+    if (lower.startsWith('mailto:') || lower.startsWith('tel:')) return
+    if (href.startsWith('#')) return
+    anchor.setAttribute('target', '_blank')
+    const rel = (anchor.getAttribute('rel') ?? '').toLowerCase()
+    const parts = new Set(rel.split(/\s+/).filter(Boolean))
+    parts.add('noopener')
+    parts.add('noreferrer')
+    anchor.setAttribute('rel', Array.from(parts).join(' '))
+  })
+}
+
 function collapseSeparators(container: Element): void {
   const children = Array.from(container.children) as Element[]
   let prevWasSeparator = true
@@ -356,6 +451,7 @@ function collapseSeparators(container: Element): void {
 export function buildEmailHtml(workingDocument: Document): string {
   const doc = workingDocument.cloneNode(true) as Document
   stripEditorMarkupFromDoc(doc)
+  forceLinksOpenInNewTab(doc)
 
   const main = doc.querySelector('main.page') ?? doc.body
   if (!main) return ''
@@ -392,44 +488,37 @@ table { border-collapse: collapse !important; }
 
 /* Modo oscuro: forzar fondo blanco y colores originales en Gmail dark / iOS dark */
 @media (prefers-color-scheme: dark) {
-  body, .email-shell, .note-cell, .note-text, .feat-cell, .feat-text {
+  body, .email-shell,
+  .stack-note-img, .stack-note-text,
+  .stack-feat-img, .stack-feat-text {
     background:${COLORS.blanco} !important;
     color:${COLORS.azul} !important;
   }
-  .note-text { background:${COLORS.cyanClaro} !important; }
-  .feat-text { background:${COLORS.azul} !important; color:${COLORS.blanco} !important; }
+  .stack-note-text { background:${COLORS.cyanClaro} !important; }
+  .stack-feat-text, .stack-feat-img { background:${COLORS.azul} !important; color:${COLORS.blanco} !important; }
 }
 [data-ogsc] body, [data-ogsc] .email-shell { background:${COLORS.blanco} !important; }
-[data-ogsc] .note-text { background:${COLORS.cyanClaro} !important; color:${COLORS.azul} !important; }
-[data-ogsc] .feat-text { background:${COLORS.azul} !important; color:${COLORS.blanco} !important; }
+[data-ogsc] .stack-note-text { background:${COLORS.cyanClaro} !important; color:${COLORS.azul} !important; }
+[data-ogsc] .stack-feat-text, [data-ogsc] .stack-feat-img { background:${COLORS.azul} !important; color:${COLORS.blanco} !important; }
 
-/* Mobile: apilar columnas y resetear radios */
+/* Mobile: las stack-col ya se apilan solas (max-width + inline-block).
+   Acá solo reforzamos el ancho completo y arreglamos border-radius para que
+   queden bonitos arriba/abajo en lugar de a los lados. */
 @media only screen and (max-width:520px) {
   table.email-shell, table.email-shell > tbody > tr > td { width:100% !important; }
-
-  .note-cell, .feat-cell {
-    display:block !important;
-    width:100% !important;
+  .stack-col {
     max-width:100% !important;
-    box-sizing:border-box !important;
-    padding-left:0 !important;
-    padding-right:0 !important;
+    width:100% !important;
   }
-  .note-img, .feat-img {
-    padding:0 !important;
-  }
-  .note-img img, .feat-img img {
+  .stack-note-img img, .stack-feat-img img {
     width:100% !important;
     height:auto !important;
     border-radius:16px 16px 0 0 !important;
-    display:block !important;
   }
-  .note-text {
-    padding:16px 14px !important;
+  .stack-note-text {
     border-radius:0 0 16px 16px !important;
   }
-  .feat-text {
-    padding:16px 14px !important;
+  .stack-feat-text {
     border-radius:0 !important;
   }
 }
