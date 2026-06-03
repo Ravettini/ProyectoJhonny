@@ -11,6 +11,7 @@ import { buildExportHtml } from '../utils/exportHtml'
 import { buildNewsletterZip } from '../utils/exportZip'
 import { buildPreviewHtml, updateElementInDom } from '../utils/htmlDocument'
 import { readImageFolderFiles, revokeImageAssets } from '../utils/fileReaders'
+import { resolveImageSrc } from '../utils/imageResolver'
 import { normalizeImageUrl } from '../utils/imageUrl'
 import {
   addCardAfter,
@@ -276,8 +277,19 @@ export function EditorShell({
   }
 
   const onOpenPreview = useCallback(() => {
-    setPreviewHtmlSnapshot(buildExportHtml(workingDocRef.current))
-  }, [])
+    // Clonamos el doc y resolvemos las imágenes locales (paths relativos como
+    // "imgs/foto.jpg" o sin imageMap aún) usando el imageMap actual. Si no lo
+    // hacemos, en el iframe del modal los src relativos no resuelven (la base
+    // del srcdoc es about:srcdoc) y el preview queda en blanco.
+    const docForPreview = workingDocRef.current.cloneNode(true) as Document
+    docForPreview.querySelectorAll('img').forEach((node) => {
+      const img = node as HTMLImageElement
+      const src = img.getAttribute('src') ?? ''
+      const resolved = resolveImageSrc(src, imageMap)
+      if (resolved && resolved !== src) img.setAttribute('src', resolved)
+    })
+    setPreviewHtmlSnapshot(buildExportHtml(docForPreview))
+  }, [imageMap])
 
   const onClosePreview = useCallback(() => {
     setPreviewHtmlSnapshot(null)

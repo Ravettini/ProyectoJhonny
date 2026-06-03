@@ -113,7 +113,7 @@ export function MobilePreviewModal({ html, onClose }: MobilePreviewModalProps) {
               key={`${deviceId}-${html.length}`}
               title={`Vista previa ${device.label}`}
               srcDoc={html}
-              sandbox="allow-same-origin"
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
               style={{
                 width: '100%',
                 height: `${device.height}px`,
